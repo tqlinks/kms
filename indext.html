@@ -315,6 +315,11 @@
             color: var(--text-light);
             box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
             box-sizing: border-box;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
         }
         #captcha-input:focus {
             outline: none;
@@ -649,7 +654,7 @@
 
             <div id="game-area">
                 <img id="captcha-image" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="Captcha Image">
-                <input type="text" id="captcha-input" placeholder="Nhập đáp án ở đây..." autocomplete="off">
+                <input type="text" id="captcha-input" placeholder="Nhập đáp án ở đây..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text">
                 <div style="display: flex; justify-content: space-between; gap: 10px; margin-top: 10px;">
                     <button id="btn-submit" style="flex-grow: 1;">✅ Gửi Đáp Án</button>
                     <button id="btn-hint" class="hidden" style="flex-grow: 1;">💡 Xem Đáp Án (-100)</button>
@@ -672,7 +677,7 @@
     </div>
 
     <div id="version-info">
-        <strong>Phiên bản hiện tại: V2.6.2 (NỀN ẢNH MAPLESTORY DARK GOLD + HIỂN THỊ ẢNH CAPTCHA)</strong> |
+        <strong>Phiên bản hiện tại: V2.6.4 (CHẶN COPY-PASTE TRÊN MOBILE + DESKTOP)</strong> |
         <span id="next-update-time">Lần cập nhật gần nhất: 24/11/2026.</span><br>
         <span style="display:block; margin-top:8px; font-size:0.95em; color:#e8f0ff;">
             Đây là phiên bản vì cộng đồng, hoàn toàn miễn phí. Anh em có thể lấy mã nguồn công khai trên GitHub để phát triển tốt hơn phiên bản hiện tại.
@@ -1388,6 +1393,32 @@
             });
 
             btnSubmit.addEventListener('click', handleSubmitAnswer);
+            // Ngăn copy / paste / cut vào ô đáp án (bao gồm mobile)
+            const blockClipboard = (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                feedbackMessage.textContent = '❌ Không được copy/paste đáp án!';
+                return false;
+            };
+            captchaInput.addEventListener('paste', blockClipboard);
+            captchaInput.addEventListener('copy', blockClipboard);
+            captchaInput.addEventListener('cut', blockClipboard);
+            captchaInput.addEventListener('contextmenu', blockClipboard);
+            captchaInput.addEventListener('drop', blockClipboard);
+            captchaInput.addEventListener('selectstart', blockClipboard);
+            captchaInput.addEventListener('dragstart', blockClipboard);
+
+            // Chặn chọn văn bản trên mobile (long press)
+            captchaInput.addEventListener('touchstart', (e) => {
+                if (e.touches.length > 1) e.preventDefault();
+            }, { passive: false });
+            captchaInput.addEventListener('selectionchange', () => {
+                if (document.activeElement === captchaInput) {
+                    const sel = window.getSelection();
+                    if (sel && sel.toString()) sel.removeAllRanges();
+                }
+            });
+
             captchaInput.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter') {
                     e.preventDefault();
