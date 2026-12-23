@@ -578,6 +578,13 @@
                         <li>Đang tải...</li>
                     </ul>
                 </div>
+
+                <div id="cheat-area" style="margin-top: 25px;">
+                    <h2 style="color:#ff4d4f;">🚫 Bảng Hack / Gian Lận</h2>
+                    <ul id="cheat-list">
+                        <li>Đang tải...</li>
+                    </ul>
+                </div>
             </div>
 
             <div class="main-col">
@@ -677,7 +684,7 @@
     </div>
 
     <div id="version-info">
-        <strong>Phiên bản hiện tại: V2.6.5 (ANTI-CHEAT: MỐC 26000 + CỜ HACK)</strong> |
+        <strong>Phiên bản hiện tại: V2.7.1 (TÁCH BẢNG HACK + CHẶN XSS + ANTI-CHEAT 26000)</strong> |
         <span id="next-update-time">Lần cập nhật gần nhất: 24/11/2026.</span><br>
         <span style="display:block; margin-top:8px; font-size:0.95em; color:#e8f0ff;">
             Đây là phiên bản vì cộng đồng, hoàn toàn miễn phí. Anh em có thể lấy mã nguồn công khai trên GitHub để phát triển tốt hơn phiên bản hiện tại.
@@ -769,28 +776,46 @@
                         .replace(/'/g, '&#39;');
                 }
 
-                function formatScoreEntry(d, idx, isDuel = false) {
+                function formatLegitEntry(d, idx) {
                     const name = escapeHtml(d.name || '???');
                     const score = Number(d.score) || 0;
-                    const isCheat = score > MAX_LEGIT_SCORE;
-                    const scoreDisplay = isCheat
-                        ? `<span style="color:#ff4d4f;font-weight:bold">HACK/CHEAT (${score.toLocaleString('vi-VN')})</span>`
-                        : `${score.toLocaleString('vi-VN')} điểm`;
-                    const nameDisplay = isCheat
-                        ? `<span style="color:#ff4d4f">${name} 🚫</span>`
-                        : name;
-                    return `<span>#${idx + 1} - ${nameDisplay}</span><span>${scoreDisplay}</span>`;
+                    return `<span>#${idx + 1} - ${name}</span><span>${score.toLocaleString('vi-VN')} điểm</span>`;
                 }
 
-                renderList('top20-list', data.top20 || [], 'Chưa có ai ghi điểm.', (d, idx) =>
-                    formatScoreEntry(d, idx)
-                );
-                renderList('duel-top10-list', data.duelTop10 || [], 'Chưa có thành tích thách đấu.', (d, idx) =>
-                    formatScoreEntry(d, idx, true)
-                );
-                renderList('daily-top10-list', data.dailyTop10 || [], 'Chưa có điểm hôm nay.', (d, idx) =>
-                    formatScoreEntry(d, idx)
-                );
+                function formatCheatEntry(d, idx) {
+                    const name = escapeHtml(d.name || '???');
+                    const score = Number(d.score) || 0;
+                    return `<span style="color:#ff4d4f;">#${idx + 1} - ${name} 🚫</span><span style="color:#ff4d4f;font-weight:bold;">HACK (${score.toLocaleString('vi-VN')})</span>`;
+                }
+
+                // Lọc điểm hợp lệ và gian lận
+                const allTop = data.top20 || [];
+                const legitTop = allTop.filter(d => Number(d.score) <= MAX_LEGIT_SCORE);
+                const cheatTop = allTop.filter(d => Number(d.score) > MAX_LEGIT_SCORE);
+
+                const allDuel = data.duelTop10 || [];
+                const legitDuel = allDuel.filter(d => Number(d.score) <= MAX_LEGIT_SCORE);
+                const cheatDuel = allDuel.filter(d => Number(d.score) > MAX_LEGIT_SCORE);
+
+                const allDaily = data.dailyTop10 || [];
+                const legitDaily = allDaily.filter(d => Number(d.score) <= MAX_LEGIT_SCORE);
+
+                // Gộp danh sách cheat (tránh trùng)
+                const allCheats = [...cheatTop, ...cheatDuel];
+                const uniqueCheats = [];
+                const seen = new Set();
+                allCheats.forEach(d => {
+                    const key = (d.name || '') + '|' + d.score;
+                    if (!seen.has(key)) {
+                        seen.add(key);
+                        uniqueCheats.push(d);
+                    }
+                });
+
+                renderList('top20-list', legitTop, 'Chưa có ai ghi điểm hợp lệ.', (d, idx) => formatLegitEntry(d, idx));
+                renderList('duel-top10-list', legitDuel, 'Chưa có thành tích thách đấu hợp lệ.', (d, idx) => formatLegitEntry(d, idx));
+                renderList('daily-top10-list', legitDaily, 'Chưa có điểm hôm nay.', (d, idx) => formatLegitEntry(d, idx));
+                renderList('cheat-list', uniqueCheats, 'Chưa phát hiện gian lận.', (d, idx) => formatCheatEntry(d, idx));
 
                 renderList('top-correct-list', data.topCorrect || [], 'Chưa có dữ liệu.', (d) =>
                     `<div style="display:flex;align-items:center;gap:10px;"><img src="${CAPTCHA_IMAGE_PATH}${d.file}" alt="${d.file}" style="height:48px;border:1px solid rgba(255,200,97,0.4);border-radius:6px;background:rgba(0,0,0,0.3);"><span>${d.file}</span></div><span>Đúng: ${d.correct_count || 0}</span>`
