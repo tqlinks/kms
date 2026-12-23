@@ -403,6 +403,8 @@
             background: linear-gradient(to bottom, #ff8a65, #d84315);
             color: #fff;
             border-color: rgba(255, 112, 67, 0.6);
+            width: 100%;
+            margin-top: 8px;
         }
         #wrong-review {
             margin-top: 18px;
@@ -607,12 +609,6 @@
                     <button id="btn-register">📝 Ghi Danh</button>
                     <button id="btn-start">▶️ Bắt Đầu Chơi Đơn</button>
                     <button id="btn-find-match">🔍 Tìm Trận Thách Đấu</button>
-                    <button id="btn-review-wrong" class="hidden" type="button">❌ Xem câu đã sai</button>
-                </div>
-
-                <div id="wrong-review" class="hidden">
-                    <h2>❌ Câu đã sai</h2>
-                    <ul id="wrong-review-list"></ul>
                 </div>
 
                 <div id="top20-area" style="margin-top: 25px;">
@@ -710,6 +706,12 @@
                     <button id="btn-hint" class="hidden" style="flex-grow: 1;">💡 Xem Đáp Án (-100)</button>
                 </div>
                 <p id="feedback-message">Sẵn sàng...</p>
+                <button id="btn-review-wrong" type="button">❌ Xem câu đã sai (0)</button>
+                <div id="wrong-review" class="hidden">
+                    <ul id="wrong-review-list">
+                        <li>Chưa có câu sai trong ván này.</li>
+                    </ul>
+                </div>
                 <button id="btn-exit">🚪 Thoát / Hủy Tìm</button>
             </div>
         </div>
@@ -727,7 +729,7 @@
     </div>
 
     <div id="version-info">
-        <strong>Phiên bản hiện tại: V2.7.3 (XEM LẠI CÂU SAI)</strong> |
+        <strong>Phiên bản hiện tại: V2.7.4 (XEM CÂU SAI NGAY TRONG VÁN)</strong> |
         <span id="next-update-time">Lần cập nhật gần nhất: 24/11/2026.</span><br>
         <span style="display:block; margin-top:8px; font-size:0.95em; color:#e8f0ff;">
             Đây là phiên bản vì cộng đồng, hoàn toàn miễn phí. Anh em có thể lấy mã nguồn công khai trên GitHub để phát triển tốt hơn phiên bản hiện tại.
@@ -1286,6 +1288,9 @@
             function beginWrongSession() {
                 sessionWrongs = [];
                 wrongSessionActive = true;
+                const panel = document.getElementById('wrong-review');
+                if (panel) panel.classList.add('hidden');
+                renderWrongReview([]);
             }
 
             function recordWrong(captcha, typed, reason) {
@@ -1295,6 +1300,7 @@
                     found.typed = typed || found.typed;
                     found.reason = reason || found.reason;
                     found.answer = captcha.answer;
+                    renderWrongReview(sessionWrongs);
                     return;
                 }
                 sessionWrongs.push({
@@ -1303,6 +1309,7 @@
                     typed: typed || '',
                     reason: reason || 'Sai'
                 });
+                renderWrongReview(sessionWrongs);
             }
 
             function renderWrongReview(rows) {
@@ -1310,9 +1317,10 @@
                 const list = document.getElementById('wrong-review-list');
                 if (!btn || !list) return;
                 btn.classList.remove('hidden');
+                btn.textContent = `❌ Xem câu đã sai (${rows ? rows.length : 0})`;
                 list.innerHTML = '';
                 if (!rows || rows.length === 0) {
-                    list.innerHTML = '<li>Không có câu sai trong ván vừa rồi.</li>';
+                    list.innerHTML = '<li>Chưa có câu sai trong ván này.</li>';
                     return;
                 }
                 rows.forEach((item, idx) => {
@@ -1762,10 +1770,6 @@
             document.getElementById('btn-review-wrong').addEventListener('click', () => {
                 document.getElementById('wrong-review').classList.toggle('hidden');
             });
-            try {
-                const savedWrongs = JSON.parse(localStorage.getItem('wrongReview') || '[]');
-                if (Array.isArray(savedWrongs) && savedWrongs.length) renderWrongReview(savedWrongs);
-            } catch (e) {}
 
             btnExit.addEventListener('click', async () => {
                 if (gameMode === 'online_duel' && currentRoomId && latestRoomData && latestRoomData.status === 'playing') {
