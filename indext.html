@@ -765,7 +765,18 @@
                 if (dateLabel && data.today) dateLabel.textContent = data.today;
 
                 const MAX_LEGIT_SCORE = 26000;
-
+                if (action === 'save_score') {
+                      const name = payload.name;
+                      const score = Number(payload.score);
+                      const isDuel = Boolean(payload.isDuel);
+                    
+                      // Chặn điểm gian lận ngay trên server
+                      if (!name || isNaN(score) || score > MAX_LEGIT_SCORE || score < 0) {
+                        return ContentService.createTextOutput(JSON.stringify({
+                          ok: false,
+                          error: 'Điểm không hợp lệ hoặc vượt mốc tối đa (có dấu hiệu gian lận)'
+                        })).setMimeType(ContentService.MimeType.JSON);
+                  }
                 function escapeHtml(str) {
                     if (str == null) return '';
                     return String(str)
