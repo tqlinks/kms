@@ -677,7 +677,7 @@
     </div>
 
     <div id="version-info">
-        <strong>Phiên bản hiện tại: V2.6.4 (CHẶN COPY-PASTE TRÊN MOBILE + DESKTOP)</strong> |
+        <strong>Phiên bản hiện tại: V2.6.5 (ANTI-CHEAT: MỐC 26000 + CỜ HACK)</strong> |
         <span id="next-update-time">Lần cập nhật gần nhất: 24/11/2026.</span><br>
         <span style="display:block; margin-top:8px; font-size:0.95em; color:#e8f0ff;">
             Đây là phiên bản vì cộng đồng, hoàn toàn miễn phí. Anh em có thể lấy mã nguồn công khai trên GitHub để phát triển tốt hơn phiên bản hiện tại.
@@ -757,14 +757,39 @@
 
                 if (dateLabel && data.today) dateLabel.textContent = data.today;
 
+                const MAX_LEGIT_SCORE = 26000;
+
+                function escapeHtml(str) {
+                    if (str == null) return '';
+                    return String(str)
+                        .replace(/&/g, '&')
+                        .replace(/</g, '<')
+                        .replace(/>/g, '>')
+                        .replace(/"/g, '"')
+                        .replace(/'/g, '&#39;');
+                }
+
+                function formatScoreEntry(d, idx, isDuel = false) {
+                    const name = escapeHtml(d.name || '???');
+                    const score = Number(d.score) || 0;
+                    const isCheat = score > MAX_LEGIT_SCORE;
+                    const scoreDisplay = isCheat
+                        ? `<span style="color:#ff4d4f;font-weight:bold">HACK/CHEAT (${score.toLocaleString('vi-VN')})</span>`
+                        : `${score.toLocaleString('vi-VN')} điểm`;
+                    const nameDisplay = isCheat
+                        ? `<span style="color:#ff4d4f">${name} 🚫</span>`
+                        : name;
+                    return `<span>#${idx + 1} - ${nameDisplay}</span><span>${scoreDisplay}</span>`;
+                }
+
                 renderList('top20-list', data.top20 || [], 'Chưa có ai ghi điểm.', (d, idx) =>
-                    `<span>#${idx + 1} - ${d.name}</span><span>${Number(d.score).toLocaleString('vi-VN')} điểm</span>`
+                    formatScoreEntry(d, idx)
                 );
                 renderList('duel-top10-list', data.duelTop10 || [], 'Chưa có thành tích thách đấu.', (d, idx) =>
-                    `<span>#${idx + 1} - ${d.name}</span><span>${Number(d.score).toLocaleString('vi-VN')} điểm</span>`
+                    formatScoreEntry(d, idx, true)
                 );
                 renderList('daily-top10-list', data.dailyTop10 || [], 'Chưa có điểm hôm nay.', (d, idx) =>
-                    `<span>#${idx + 1} - ${d.name}</span><span>${Number(d.score).toLocaleString('vi-VN')} điểm</span>`
+                    formatScoreEntry(d, idx)
                 );
 
                 renderList('top-correct-list', data.topCorrect || [], 'Chưa có dữ liệu.', (d) =>
@@ -1171,6 +1196,12 @@
 
             async function saveScoreToScript(name, finalScore, isDuel) {
                 if (!name || name === 'Khách') return;
+                const MAX_LEGIT_SCORE = 26000;
+                if (Number(finalScore) > MAX_LEGIT_SCORE) {
+                    alert(`⚠️ Điểm ${finalScore} vượt mốc tối đa ${MAX_LEGIT_SCORE}!\nHệ thống đã gắn cờ HACK/CHEAT và không lưu điểm này.`);
+                    console.warn('CHEAT DETECTED - score rejected:', name, finalScore);
+                    return; // Không lưu điểm gian lận
+                }
                 try {
                     await apiPost({ action: 'save_score', name, score: finalScore, isDuel: Boolean(isDuel) });
                 } catch (e) {
