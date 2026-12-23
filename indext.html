@@ -399,9 +399,46 @@
             width: 100%;
             margin-top: 20px;
         }
-        #btn-submit, #btn-hint {
-            background: linear-gradient(to bottom, var(--kms-gold), var(--kms-gold-deep));
-            color: var(--kms-ink);
+        #btn-review-wrong {
+            background: linear-gradient(to bottom, #ff8a65, #d84315);
+            color: #fff;
+            border-color: rgba(255, 112, 67, 0.6);
+        }
+        #wrong-review {
+            margin-top: 18px;
+        }
+        #wrong-review-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            max-height: 420px;
+            overflow-y: auto;
+        }
+        #wrong-review-list li {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 2px;
+            border-bottom: 1px dashed rgba(255, 200, 97, 0.2);
+        }
+        #wrong-review-list img {
+            height: 48px;
+            border: 1px solid rgba(255, 200, 97, 0.4);
+            border-radius: 6px;
+            background: rgba(0, 0, 0, 0.3);
+            object-fit: contain;
+        }
+        .wrong-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+            font-size: 0.92em;
+        }
+        .wrong-answer {
+            color: #ffc861;
+            font-weight: 700;
+            word-break: break-all;
         }
 
         #top20-list, #daily-top10-list, #duel-top10-list, .stats-list, #online-player-list {
@@ -570,6 +607,12 @@
                     <button id="btn-register">📝 Ghi Danh</button>
                     <button id="btn-start">▶️ Bắt Đầu Chơi Đơn</button>
                     <button id="btn-find-match">🔍 Tìm Trận Thách Đấu</button>
+                    <button id="btn-review-wrong" class="hidden" type="button">❌ Xem câu đã sai</button>
+                </div>
+
+                <div id="wrong-review" class="hidden">
+                    <h2>❌ Câu đã sai</h2>
+                    <ul id="wrong-review-list"></ul>
                 </div>
 
                 <div id="top20-area" style="margin-top: 25px;">
@@ -684,7 +727,7 @@
     </div>
 
     <div id="version-info">
-        <strong>Phiên bản hiện tại: V2.7.2 (SỬA XSS ESCAPE + TÁCH BẢNG HACK)</strong> |
+        <strong>Phiên bản hiện tại: V2.7.3 (XEM LẠI CÂU SAI)</strong> |
         <span id="next-update-time">Lần cập nhật gần nhất: 24/11/2026.</span><br>
         <span style="display:block; margin-top:8px; font-size:0.95em; color:#e8f0ff;">
             Đây là phiên bản vì cộng đồng, hoàn toàn miễn phí. Anh em có thể lấy mã nguồn công khai trên GitHub để phát triển tốt hơn phiên bản hiện tại.
@@ -916,6 +959,8 @@
             let currentCaptcha = null;
             let availableCaptchas = [];
             let consecutiveCorrects = 0;
+            let sessionWrongs = [];
+            let wrongSessionActive = false;
             let questionShownAt = 0;
             let isSubmitting = false;
 
@@ -1238,6 +1283,68 @@
                 }
             }
 
+            function beginWrongSession() {
+                sessionWrongs = [];
+                wrongSessionActive = true;
+            }
+
+            function recordWrong(captcha, typed, reason) {
+                if (!wrongSessionActive || !captcha || !captcha.file) return;
+                const found = sessionWrongs.find((item) => item.file === captcha.file);
+                if (found) {
+                    found.typed = typed || found.typed;
+                    found.reason = reason || found.reason;
+                    found.answer = captcha.answer;
+                    return;
+                }
+                sessionWrongs.push({
+                    file: captcha.file,
+                    answer: captcha.answer || '',
+                    typed: typed || '',
+                    reason: reason || 'Sai'
+                });
+            }
+
+            function renderWrongReview(rows) {
+                const btn = document.getElementById('btn-review-wrong');
+                const list = document.getElementById('wrong-review-list');
+                if (!btn || !list) return;
+                btn.classList.remove('hidden');
+                list.innerHTML = '';
+                if (!rows || rows.length === 0) {
+                    list.innerHTML = '<li>Không có câu sai trong ván vừa rồi.</li>';
+                    return;
+                }
+                rows.forEach((item, idx) => {
+                    const li = document.createElement('li');
+                    const img = document.createElement('img');
+                    img.src = `${CAPTCHA_IMAGE_PATH}${item.file}`;
+                    img.alt = item.file;
+                    const meta = document.createElement('div');
+                    meta.className = 'wrong-meta';
+                    const title = document.createElement('span');
+                    title.textContent = `#${idx + 1} ${item.file} · ${item.reason || 'Sai'}`;
+                    const typed = document.createElement('span');
+                    typed.textContent = `Bạn gõ: ${item.typed || '(trống)'}`;
+                    const ans = document.createElement('span');
+                    ans.className = 'wrong-answer';
+                    ans.textContent = `Đáp án: ${item.answer || ''}`;
+                    meta.append(title, typed, ans);
+                    li.append(img, meta);
+                    list.appendChild(li);
+                });
+            }
+
+            function commitWrongReview() {
+                if (!wrongSessionActive) return;
+                wrongSessionActive = false;
+                if (questionsAnswered <= 0 && sessionWrongs.length === 0) return;
+                try {
+                    localStorage.setItem('wrongReview', JSON.stringify(sessionWrongs));
+                } catch (e) {}
+                renderWrongReview(sessionWrongs);
+            }
+
             function startTimer() {
                 clearInterval(timer);
                 timeLeft = TIME_LIMIT;
@@ -1263,7 +1370,10 @@
                 if (gameMode === 'solo') {
                     updateScore(SCORE_TIMEOUT);
                     feedbackMessage.textContent = `❌ HẾT GIỜ! Trừ ${-SCORE_TIMEOUT} điểm.`;
-                    if (currentCaptcha) sendStat(currentCaptcha.file, false);
+                    if (currentCaptcha) {
+                        recordWrong(currentCaptcha, captchaInput.value.trim(), 'Hết giờ');
+                        sendStat(currentCaptcha.file, false);
+                    }
 
                     if (questionsAnswered < maxQuestionsCurrent && availableCaptchas.length > 0) {
                         setTimeout(setRandomCaptcha, 1500);
@@ -1272,7 +1382,10 @@
                     }
                 } else if (gameMode === 'online_duel' && currentRoomId) {
                     feedbackMessage.textContent = `⏰ Hết giờ câu này! Đang chuyển câu...`;
-                    if (currentCaptcha) sendStat(currentCaptcha.file, false);
+                    if (currentCaptcha) {
+                        recordWrong(currentCaptcha, captchaInput.value.trim(), 'Hết giờ');
+                        sendStat(currentCaptcha.file, false);
+                    }
                     const res = await apiPost({
                         action: 'duel_action',
                         code: currentRoomId,
@@ -1387,6 +1500,7 @@
                         resetStreakEffects();
                         btnHint.classList.add('hidden');
                         updateScore(SCORE_INCORRECT);
+                        recordWrong(currentCaptcha, userAnswer, 'Sai');
                         feedbackMessage.textContent = `❌ SAI RỒI! Đáp án đúng là: "${correctAnswer}" (${SCORE_INCORRECT} điểm)`;
                         sendStat(currentCaptcha.file, false);
                     }
@@ -1423,6 +1537,7 @@
                     consecutiveCorrects = 0;
                     resetStreakEffects();
                     btnHint.classList.add('hidden');
+                    recordWrong(currentCaptcha, userAnswer, 'Sai');
                     sendStat(currentCaptcha.file, false);
 
                     const res = await apiPost({
@@ -1498,6 +1613,7 @@
                 stopRoomPolling();
                 setSubmissionLocked(true);
                 resetStreakEffects();
+                commitWrongReview();
 
                 if (gameMode === 'solo') {
                     alert(`Trò chơi kết thúc! Tổng điểm của bạn: ${score}`);
@@ -1584,6 +1700,7 @@
 
                     currentRoomId = res.room.room_code;
                     duelRole = res.role;
+                    beginWrongSession();
                     applyRoomState(res.room);
                     startRoomPolling(currentRoomId);
                 } catch (err) {
@@ -1619,6 +1736,7 @@
                 questionsAnswered = 0;
                 consecutiveCorrects = 0;
                 resetStreakEffects();
+                beginWrongSession();
                 availableCaptchas = [...ALL_CAPTCHAS_DATA];
                 refreshHud();
 
@@ -1640,6 +1758,14 @@
                     checkServerQueue();
                 }
             });
+
+            document.getElementById('btn-review-wrong').addEventListener('click', () => {
+                document.getElementById('wrong-review').classList.toggle('hidden');
+            });
+            try {
+                const savedWrongs = JSON.parse(localStorage.getItem('wrongReview') || '[]');
+                if (Array.isArray(savedWrongs) && savedWrongs.length) renderWrongReview(savedWrongs);
+            } catch (e) {}
 
             btnExit.addEventListener('click', async () => {
                 if (gameMode === 'online_duel' && currentRoomId && latestRoomData && latestRoomData.status === 'playing') {
